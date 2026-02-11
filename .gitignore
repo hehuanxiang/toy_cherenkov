@@ -1,0 +1,15 @@
+# Generated data
+/data/
+/output/
+/results/
+/plots/
+
+# Large data files
+*.phsp
+*.root
+*.dat
+*.csv
+
+# Generated images/logs
+*.png
+*.log

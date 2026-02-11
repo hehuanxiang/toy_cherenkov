@@ -1,0 +1,16 @@
+# ============================================================
+# Cherenkov Monte Carlo Data Matrix Configuration
+# ============================================================
+# 简单的 YAML 配置：定义束流能量、种子、历史数和输出路径
+# 所有参数占位符在 topas_runs/cherenkov_3.txt 中定义
+
+project:
+  name: toy_cherenkov
+  output_root: results/cherenkov_dataset
+
+monte_carlo:
+  seeds: [0, 1, 2, 3, 4]
+  histories_per_run: 100000
+
+beam:
+  energies_MeV: [3.0, 5.0, 7.0, 10.0]

@@ -1,0 +1,149 @@
+# ============================================================
+# TOPAS 4.2 – Cherenkov Production, Propagation & Observation
+#
+# Stage 2.5:
+#   - Cherenkov generation in water
+#   - Optical propagation (absorption + Rayleigh optional)
+#   - Observation defined as a remote optical plane
+#   - Phase-space = realistic detectable Cherenkov signal
+# ============================================================
+
+
+# ============================================================
+# 1. GLOBAL RUN CONTROL
+# ============================================================
+
+i:Ts/SequenceVerbosity = 1
+b:Ts/ShowCPUTime      = "True"
+b:Ts/PauseBeforeQuit  = "False"
+
+
+# ============================================================
+# 2. PHYSICS DEFINITION
+# ============================================================
+
+s:Ph/ListName     = "Optical"
+s:Ph/Optical/Type = "Geant4_Modular"
+
+sv:Ph/Optical/Modules = 2
+    "g4em-standard_opt3"
+    "g4optical"
+
+b:Ph/Optical/EnableCherenkov      = "True"
+b:Ph/Optical/EnableAbsorption     = __ABS__
+b:Ph/Optical/EnableRayleigh       = __RAY__
+b:Ph/Optical/EnableScintillation  = "False"
+b:Ph/Optical/EnableWLS            = "False"
+
+# Cherenkov wavelength window (camera-like)
+d:Ph/Optical/Cherenkov/MinWavelength = 400 nm
+d:Ph/Optical/Cherenkov/MaxWavelength = 900 nm
+
+
+# ============================================================
+# 3. PARTICLE SOURCE
+# ============================================================
+# when component is water, the beam is placed inside the water phantom
+# that mean randomly within a small elliptical spot inside the water phantom
+
+s:So/Beam/Type         = "Beam"
+s:So/Beam/Component    = "Water"                # Source is placed inside phantom, if component is World, then in air, the beam will not produce Cherenkov in the air
+s:So/Beam/BeamParticle = "e-"
+
+d:So/Beam/BeamEnergy        = 5 MeV
+u:So/Beam/BeamEnergySpread = 0.0
+
+i:So/Beam/NumberOfHistoriesInRun = 100000
+
+s:So/Beam/BeamPositionDistribution = "Flat"             
+s:So/Beam/BeamPositionCutoffShape  = "Ellipse"
+d:So/Beam/BeamPositionCutoffX      = 0.5 mm
+d:So/Beam/BeamPositionCutoffY      = 0.5 mm
+
+# the direction of the beam is along +Z axis (topas default) with a small angular divergence
+s:So/Beam/BeamAngularDistribution = "Flat"
+d:So/Beam/BeamAngularCutoffX      = 0.1 deg
+d:So/Beam/BeamAngularCutoffY      = 0.1 deg
+
+
+# ============================================================
+# 4. GEOMETRY
+# ============================================================
+
+# ----------------------------
+# 4.1 World (Air)
+# ----------------------------
+
+s:Ge/World/Type     = "TsBox"
+s:Ge/World/Material = "Air"
+
+d:Ge/World/HLX = 30 cm
+d:Ge/World/HLY = 30 cm
+d:Ge/World/HLZ = 30 cm
+
+
+# ----------------------------
+# 4.2 Water Phantom
+# ----------------------------
+
+s:Ge/Water/Parent   = "World"
+s:Ge/Water/Type     = "TsBox"
+s:Ge/Water/Material = "G4_WATER"
+
+d:Ge/Water/HLX    = 5.0 cm
+d:Ge/Water/HLY    = 5.0 cm
+d:Ge/Water/HLZ    = 5.0 cm
+d:Ge/Water/TransZ = 0.0 cm
+
+
+# ----------------------------
+# 4.3 Optical Observation Plane
+# ----------------------------
+
+s:Ge/ObsPlane/Parent   = "World"
+s:Ge/ObsPlane/Type     = "TsBox"
+s:Ge/ObsPlane/Material = "Air"
+
+d:Ge/ObsPlane/HLX    = 5.0 cm
+d:Ge/ObsPlane/HLY    = 5.0 cm
+d:Ge/ObsPlane/HLZ    = 0.0001 mm   # thin plane
+d:Ge/ObsPlane/TransZ = 5.0001 cm
+
+
+# ============================================================
+# 5. OPTICAL MATERIAL PROPERTIES (Water)
+# ============================================================
+
+# Refractive index
+dv:Ge/Water/RIndex/Energies = 10 1.77 1.94 2.10 2.25 2.38 2.58 2.75 3.00 3.30 3.54 eV
+uv:Ge/Water/RIndex/Values   = 10 1.333 1.334 1.335 1.336 1.337 1.339 1.341 1.344 1.348 1.350
+
+# Absorption length
+dv:Ge/Water/AbsLength/Energies = 10 1.77 1.94 2.10 2.25 2.38 2.58 2.75 3.00 3.30 3.54 eV
+dv:Ge/Water/AbsLength/Values   = 10 20000 15000 10000 5000 2000 1000 500 100 50 20 mm
+
+# Rayleigh scattering length
+dv:Ge/Water/RayleighLength/Energies = 10 1.77 1.94 2.10 2.25 2.38 2.58 2.75 3.00 3.30 3.54 eV
+dv:Ge/Water/RayleighLength/Values   = 10 10000 8000 6000 4000 3000 2000 1500 1000 700 500 cm
+
+
+# ============================================================
+# 6. SCORING – REAL OBSERVATION
+# ============================================================
+
+s:Sc/CherenkovPS/Quantity = "PhaseSpace"                # Realistic Cherenkov detection at ObsPlane, including all optical processes
+s:Sc/CherenkovPS/Surface  = "ObsPlane/ZMinusSurface"    
+# Only count photons coming out of the phantom.
+# ZMinusSurface selects photons crossing the plane from the phantom side
+# (phantom at −Z, detector at +Z).
+
+b:Sc/CherenkovPS/IncludeMomentumDirection = "True"      # Include photon direction
+b:Sc/CherenkovPS/IncludeTimeOfFlight      = "True"      # Include time of flight
+
+s:Sc/CherenkovPS/OutputType = "ASCII"
+s:Sc/CherenkovPS/OutputFile = "CherenkovPS"
+s:Sc/CherenkovPS/IfOutputFileAlreadyExists = "Overwrite"
+
+# ============================================================
+# END
+# ============================================================

@@ -1,0 +1,138 @@
+# ============================================================
+# TOPAS – POINT SOURCE CHERENKOV / DOSE KERNEL
+# (Strictly following Glaser et al., Phys. Med. Biol. 59, 2014)
+#
+# Purpose:
+#   - Construct Cherenkov and dose point kernels
+#   - Idealized point interaction in uniform water
+#   - Cherenkov photon GENERATION (not observation)
+# ============================================================
+
+
+# ============================================================
+# 1. GLOBAL RUN CONTROL
+# ============================================================
+
+i:Ts/SequenceVerbosity = 1
+b:Ts/ShowCPUTime      = "True"
+b:Ts/PauseBeforeQuit  = "False"
+
+i:Ts/Seed = 123456
+
+
+# ============================================================
+# 2. PHYSICS
+# ============================================================
+
+s:Ph/ListName     = "Optical"
+s:Ph/Optical/Type = "Geant4_Modular"
+
+sv:Ph/Optical/Modules = 2
+    "g4em-standard_opt3"
+    "g4optical"
+
+# --- Cherenkov generation only ---
+b:Ph/Optical/EnableCherenkov      = "True"
+b:Ph/Optical/EnableAbsorption     = "False"
+b:Ph/Optical/EnableRayleigh       = "False"
+b:Ph/Optical/EnableScintillation  = "False"
+b:Ph/Optical/EnableWLS            = "False"
+
+# Broad wavelength window (count all Cherenkov)
+d:Ph/Optical/Cherenkov/MinWavelength = 200 nm
+d:Ph/Optical/Cherenkov/MaxWavelength = 900 nm
+
+
+# ============================================================
+# 3. SOURCE – POINT INTERACTION (ISOTROPIC ELECTRONS)
+# ============================================================
+
+# Isotropic mono-energetic electron source
+# ============================================================
+# 3. SOURCE – POINT INTERACTION (ISOTROPIC ELECTRONS)
+# ============================================================
+
+s:So/Point/Type         = "Isotropic"
+s:So/Point/Component    = "Water"
+s:So/Point/IsotropicParticle = "e-"
+
+d:So/Point/IsotropicEnergy = 18 MeV
+
+i:So/Point/NumberOfHistoriesInRun = 100000
+
+d:So/Point/PositionX = 0.0 mm
+d:So/Point/PositionY = 0.0 mm
+d:So/Point/PositionZ = 0.0 mm
+
+
+
+# ============================================================
+# 4. GEOMETRY – UNIFORM WATER MEDIUM
+# ============================================================
+
+# World
+s:Ge/World/Type     = "TsBox"
+s:Ge/World/Material = "Air"
+
+d:Ge/World/HLX = 20 cm
+d:Ge/World/HLY = 20 cm
+d:Ge/World/HLZ = 20 cm
+
+# Water phantom (kernel volume)
+s:Ge/Water/Parent   = "World"
+s:Ge/Water/Type     = "TsBox"
+s:Ge/Water/Material = "G4_WATER"
+
+d:Ge/Water/HLX    = 10.0 cm
+d:Ge/Water/HLY    = 10.0 cm
+d:Ge/Water/HLZ    = 10.0 cm
+d:Ge/Water/TransZ = 0.0 cm
+
+
+# ============================================================
+# 5. OPTICAL MATERIAL – WATER (MINIMAL)
+# ============================================================
+
+# Constant refractive index (sufficient for kernel construction)
+dv:Ge/Water/RIndex/Energies = 2 2.0 3.5 eV
+uv:Ge/Water/RIndex/Values   = 2 1.33 1.33
+
+
+# ============================================================
+# 6. SCORING – CHERENKOV KERNEL (VOXELIZED, IN-MEDIUM)
+# ============================================================
+# CHERENKOV EMISSION PROXY KERNEL
+# (use EnergyDeposit as Cherenkov emission proxy)
+# ============================================================
+
+s:Sc/CherenkovKernel/Quantity  = "EnergyDeposit"
+s:Sc/CherenkovKernel/Component = "Water"
+
+i:Sc/CherenkovKernel/XBins = 200
+i:Sc/CherenkovKernel/YBins = 200
+i:Sc/CherenkovKernel/ZBins = 200
+
+s:Sc/CherenkovKernel/OutputType = "CSV"
+s:Sc/CherenkovKernel/OutputFile = "/home/xhh2c/project/toy_cherenkov/results/point/CherenkovKernel_point"
+s:Sc/CherenkovKernel/IfOutputFileAlreadyExists = "Overwrite"
+
+
+# ============================================================
+# 7. SCORING – DOSE KERNEL (SAME GRID)
+# ============================================================
+
+s:Sc/DoseKernel/Quantity  = "DoseToMedium"
+s:Sc/DoseKernel/Component = "Water"
+
+i:Sc/DoseKernel/XBins = 200
+i:Sc/DoseKernel/YBins = 200
+i:Sc/DoseKernel/ZBins = 200
+
+
+s:Sc/DoseKernel/OutputType = "CSV"
+s:Sc/DoseKernel/OutputFile = "/home/xhh2c/project/toy_cherenkov/results/point/DoseKernel_point"
+s:Sc/DoseKernel/IfOutputFileAlreadyExists = "Overwrite"
+
+# ============================================================
+# END
+# ============================================================

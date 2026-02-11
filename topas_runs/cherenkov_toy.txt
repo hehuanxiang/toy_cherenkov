@@ -1,0 +1,112 @@
+# ==================================================
+# TOPAS 4.2 – Minimal Cherenkov Toy Model (PhaseSpace)
+# Purpose:
+# - Electron-induced Cherenkov in water
+# - Collect optical photons at water exit surface
+# - PhaseSpace ASCII output (TOPAS 4.2 style)
+# ==================================================
+
+# -----------------------
+# SEQUENCE
+# -----------------------
+i:Ts/SequenceVerbosity = 1
+b:Ts/ShowCPUTime      = "True"
+b:Ts/PauseBeforeQuit  = "False"
+
+# -----------------------
+# PHYSICS LIST
+# -----------------------
+s:Ph/ListName         = "Optical"
+s:Ph/Optical/Type     = "Geant4_Modular"
+sv:Ph/Optical/Modules = 2 "g4em-standard_opt3" "g4optical"
+
+# Enable Cherenkov explicitly
+b:Ph/Optical/EnableCherenkov       = "True"
+b:Ph/Optical/EnableScintillation  = "False"
+
+# -----------------------
+# SOURCE (Electron beam)
+# -----------------------
+s:So/Beam/Type                     = "Beam"
+s:So/Beam/Component                = "BeamPosition"
+s:So/Beam/BeamParticle             = "e-"
+d:So/Beam/BeamEnergy               = 5 MeV
+u:So/Beam/BeamEnergySpread         = 0.0
+s:So/Beam/BeamPositionDistribution = "Flat"
+s:So/Beam/BeamPositionCutoffShape  = "Ellipse"
+d:So/Beam/BeamPositionCutoffX      = 0.1 mm
+d:So/Beam/BeamPositionCutoffY      = 0.1 mm
+s:So/Beam/BeamAngularDistribution  = "Flat"
+d:So/Beam/BeamAngularCutoffX = 0.001 deg
+d:So/Beam/BeamAngularCutoffY = 0.001 deg
+i:So/Beam/NumberOfHistoriesInRun   = 1000
+
+# Beam starts at bottom of phantom
+d:Ge/BeamPosition/TransZ = -5.0 cm
+
+# -----------------------
+# GEOMETRY
+# -----------------------
+# World
+d:Ge/World/HLX      = 10 cm
+d:Ge/World/HLY      = 10 cm
+d:Ge/World/HLZ      = 10 cm
+s:Ge/World/Material = "G4_WATER"
+
+# Water phantom
+s:Ge/Water/Parent   = "World"
+s:Ge/Water/Type     = "TsBox"
+s:Ge/Water/Material = "G4_WATER"
+d:Ge/Water/HLX      = 1.0 cm
+d:Ge/Water/HLY      = 1.0 cm
+d:Ge/Water/HLZ      = 5.0 cm
+d:Ge/Water/TransZ   = 0.0 cm
+
+# -----------------------
+# OPTICAL PROPERTIES (Water)
+# -----------------------
+dv:Ge/Water/RIndex/Energies = 2 2.0 3.5 eV
+uv:Ge/Water/RIndex/Values   = 2 1.33 1.33
+
+dv:Ge/Water/AbsLength/Energies = 2 2.0 3.5 eV
+dv:Ge/Water/AbsLength/Values   = 2 50.0 50.0 cm
+
+# # -----------------------
+# # EXIT PLANE (PhaseSpace)
+# # -----------------------
+# s:Ge/ExitPlane/Parent   = "World"
+# s:Ge/ExitPlane/Type     = "TsBox"
+# s:Ge/ExitPlane/Material = "Air"
+# d:Ge/ExitPlane/HLX      = 5.0 cm
+# d:Ge/ExitPlane/HLY      = 5.0 cm
+# d:Ge/ExitPlane/HLZ      = 0.01 mm
+# d:Ge/ExitPlane/TransZ = 5.0011 cm
+# d:Ge/ExitPlane/TransZ = 5.0 cm + Ge/ExitPlane/HLZ + 1 um   # Top surface of water
+
+# -----------------------
+# SIDE PLANE (Cherenkov escape)
+# -----------------------
+s:Ge/SidePlane/Parent   = "World"
+s:Ge/SidePlane/Type     = "TsBox"
+s:Ge/SidePlane/Material = "Air"
+d:Ge/SidePlane/HLX      = 0.01 mm
+d:Ge/SidePlane/HLY      = 5.0 cm
+d:Ge/SidePlane/HLZ      = 5.0 cm
+d:Ge/SidePlane/TransX = 1.0011 cm
+
+
+
+# -----------------------
+# PHASE SPACE SCORER
+# -----------------------
+s:Sc/CherenkovPS/Quantity   = "PhaseSpace"
+# s:Sc/CherenkovPS/Surface    = "ExitPlane/ZMinusSurface"
+s:Sc/CherenkovPS/Surface = "SidePlane/XMinusSurface"
+
+s:Sc/CherenkovPS/OutputType = "ASCII"
+s:Sc/CherenkovPS/OutputFile = "CherenkovPhaseSpace"
+s:Sc/CherenkovPS/IfOutputFileAlreadyExists = "Overwrite"
+
+b:Sc/CherenkovPS/IncludeTimeOfFlight = "True"
+b:Sc/CherenkovPS/UsePDGEncoding      = "True"
+s:Sc/CherenkovPS/OnlyIncludeParticlesGoing = "Out"

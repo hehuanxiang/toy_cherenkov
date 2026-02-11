@@ -1,0 +1,215 @@
+# ============================================================
+# TOPAS 4.2 – Cherenkov Production, Propagation & Observation
+#
+# what's new in cherenkov_3.txt:
+#   - Particle source: electron beam (5 MeV, defined in "World" / air). When the source component is set to the water phantom,
+#     the beam can be placed inside the water (small elliptical spot); in this file the beam starts in air and enters the water.
+#   - Phantom: water box (5×5×5 cm) centered near Z=0; optical material properties (RIndex, Absorption, Rayleigh) are provided below.
+#   - Observation planes:
+#       * ObsPlane (thin plane at Z = 5.0001 cm, "ZMinusSurface"): records photons exiting the phantom surface (phase-space).
+#       * CameraPlane (thin plane at Z = 25.0 cm): emulates a camera field-of-view (10×10 cm) placed farther from the phantom.
+#   - Optics: Geant4 optical physics enabled (Cherenkov, Absorption, Rayleigh); Cherenkov wavelength window 400–900 nm.
+#     Scoring includes photon momentum direction and time-of-flight (TOF).
+#   - Output: Phase-space ASCII files "Cherenkov_PS" (ObsPlane) and "CameraPS" (CameraPlane); headers include column definitions and PDG codes.
+#     The third direction cosine sign is stored as a flag; time is in ns.
+#   - Results directory: outputs are written to `results/cherenkov_3/` (phase space, camera PS, and dose CSV).
+#   - Dose scoring: "DoseWater" uses DoseToMedium in water (ground truth) with 100×100×100 voxels.
+#   - Run control: NumberOfHistoriesInRun = 100000; beam position/angular spreads and beam spot size are configured in the source section.
+# ============================================================
+
+
+# ============================================================
+# 1. GLOBAL RUN CONTROL
+# ============================================================
+
+i:Ts/SequenceVerbosity = 1
+b:Ts/ShowCPUTime      = "True"
+b:Ts/PauseBeforeQuit  = "False"
+
+i:Ts/Seed = @RANDOM_SEED@  # 占位符：从 config 读取 (use TOPAS i:Ts/Seed)
+
+
+# ============================================================
+# 2. PHYSICS DEFINITION
+# ============================================================
+
+s:Ph/ListName     = "Optical"
+s:Ph/Optical/Type = "Geant4_Modular"
+
+sv:Ph/Optical/Modules = 2
+    "g4em-standard_opt3"
+    "g4optical"
+
+b:Ph/Optical/EnableCherenkov      = "True"
+b:Ph/Optical/EnableAbsorption     = "True"
+b:Ph/Optical/EnableRayleigh       = "True"
+b:Ph/Optical/EnableScintillation  = "False"
+b:Ph/Optical/EnableWLS            = "False"
+
+# Cherenkov wavelength window (camera-like)
+d:Ph/Optical/Cherenkov/MinWavelength = 400 nm
+d:Ph/Optical/Cherenkov/MaxWavelength = 900 nm
+
+
+# ============================================================
+# 3. PARTICLE SOURCE
+# ============================================================
+# when component is water, the beam is placed inside the water phantom
+# that mean randomly within a small elliptical spot inside the water phantom
+
+s:So/Beam/Type         = "Beam"
+s:So/Beam/Component    = "World"                # Source is placed in the world (air)
+s:So/Beam/BeamParticle = "e-"
+
+d:So/Beam/BeamEnergy        = @BEAM_ENERGY@ MeV  # 占位符：从 config 读取
+u:So/Beam/BeamEnergySpread = 0.0
+
+i:So/Beam/NumberOfHistoriesInRun = @NUM_HISTORIES@  # 占位符：从 config 读取
+
+# Explicit beam starting position (in air, before phantom)
+d:So/Beam/BeamPositionX = 0.0 mm
+d:So/Beam/BeamPositionY = 0.0 mm
+d:So/Beam/BeamPositionZ = -10.0 cm
+
+
+s:So/Beam/BeamPositionDistribution = "Flat"             
+s:So/Beam/BeamPositionCutoffShape  = "Ellipse"
+d:So/Beam/BeamPositionCutoffX      = 0.5 mm
+d:So/Beam/BeamPositionCutoffY      = 0.5 mm
+
+# the direction of the beam is along +Z axis (topas default) with a small angular divergence
+s:So/Beam/BeamAngularDistribution = "Flat"
+d:So/Beam/BeamAngularCutoffX      = 0.1 deg
+d:So/Beam/BeamAngularCutoffY      = 0.1 deg
+
+
+# ============================================================
+# 4. GEOMETRY
+# ============================================================
+
+# ----------------------------
+# 4.1 World (Air)
+# ----------------------------
+
+s:Ge/World/Type     = "TsBox"
+s:Ge/World/Material = "Air"
+
+d:Ge/World/HLX = 30 cm
+d:Ge/World/HLY = 30 cm
+d:Ge/World/HLZ = 30 cm
+
+
+# ----------------------------
+# 4.2 Water Phantom
+# ----------------------------
+
+s:Ge/Water/Parent   = "World"
+s:Ge/Water/Type     = "TsBox"
+s:Ge/Water/Material = "G4_WATER"
+
+d:Ge/Water/HLX    = 5.0 cm
+d:Ge/Water/HLY    = 5.0 cm
+d:Ge/Water/HLZ    = 5.0 cm
+d:Ge/Water/TransZ = 0.0 cm
+
+
+# ----------------------------
+# 4.3 Optical Observation Plane
+# ----------------------------
+
+s:Ge/ObsPlane/Parent   = "World"
+s:Ge/ObsPlane/Type     = "TsBox"
+s:Ge/ObsPlane/Material = "Air"
+
+d:Ge/ObsPlane/HLX    = 5.0 cm
+d:Ge/ObsPlane/HLY    = 5.0 cm
+d:Ge/ObsPlane/HLZ    = 0.0001 mm   # thin plane
+d:Ge/ObsPlane/TransZ = 5.0001 cm
+
+# ----------------------------
+# 4.4 Camera Observation Plane
+# ----------------------------
+
+s:Ge/CameraPlane/Parent   = "World"
+s:Ge/CameraPlane/Type     = "TsBox"
+s:Ge/CameraPlane/Material = "Air"
+
+d:Ge/CameraPlane/HLX    = 5.0 cm      # 相机视场大小（10×10 cm）
+d:Ge/CameraPlane/HLY    = 5.0 cm
+d:Ge/CameraPlane/HLZ    = 0.0001 mm   # 薄平面
+d:Ge/CameraPlane/TransZ = 25.0 cm     # 5 cm（水面）+ 20 cm（空气）
+
+
+
+# ============================================================
+# 5. OPTICAL MATERIAL PROPERTIES (Water)
+# ============================================================
+
+# Refractive index
+dv:Ge/Water/RIndex/Energies = 10 1.77 1.94 2.10 2.25 2.38 2.58 2.75 3.00 3.30 3.54 eV
+uv:Ge/Water/RIndex/Values   = 10 1.333 1.334 1.335 1.336 1.337 1.339 1.341 1.344 1.348 1.350
+
+# Absorption length
+dv:Ge/Water/AbsLength/Energies = 10 1.77 1.94 2.10 2.25 2.38 2.58 2.75 3.00 3.30 3.54 eV
+dv:Ge/Water/AbsLength/Values   = 10 20000 15000 10000 5000 2000 1000 500 100 50 20 mm
+
+# Rayleigh scattering length
+dv:Ge/Water/RayleighLength/Energies = 10 1.77 1.94 2.10 2.25 2.38 2.58 2.75 3.00 3.30 3.54 eV
+dv:Ge/Water/RayleighLength/Values   = 10 10000 8000 6000 4000 3000 2000 1500 1000 700 500 cm
+
+
+# ============================================================
+# 6. SCORING – REAL OBSERVATION
+# ============================================================
+
+s:Sc/CherenkovPS/Quantity = "PhaseSpace"                # Realistic Cherenkov detection at ObsPlane, including all optical processes
+s:Sc/CherenkovPS/Surface  = "ObsPlane/ZMinusSurface"    
+# Only count photons coming out of the phantom.
+# ZMinusSurface selects photons crossing the plane from the phantom side
+# (phantom at −Z, detector at +Z).
+
+b:Sc/CherenkovPS/IncludeMomentumDirection = "True"      # Include photon direction
+b:Sc/CherenkovPS/IncludeTimeOfFlight      = "True"      # Include time of flight
+
+s:Sc/CherenkovPS/OutputType = "ASCII"
+# Full path to output (absolute to avoid confusion when running from different CWD):
+s:Sc/CherenkovPS/OutputFile = "@OUTPUT_DIR@/Cherenkov_PS"
+s:Sc/CherenkovPS/IfOutputFileAlreadyExists = "Overwrite" 
+
+# ============================================================
+# 7. SCORING – CAMERA OBSERVATION
+# ============================================================
+
+s:Sc/CameraPS/Quantity = "PhaseSpace"
+s:Sc/CameraPS/Surface  = "CameraPlane/ZMinusSurface"
+
+b:Sc/CameraPS/IncludeMomentumDirection = "True"
+b:Sc/CameraPS/IncludeTimeOfFlight      = "True"
+
+s:Sc/CameraPS/OutputType = "ASCII"
+# Full path to camera phase-space output:
+s:Sc/CameraPS/OutputFile = "@OUTPUT_DIR@/CameraPS"
+s:Sc/CameraPS/IfOutputFileAlreadyExists = "Overwrite"
+
+# ============================================================
+# 8. DOSE SCORING – GROUND TRUTH
+# ============================================================
+
+s:Sc/DoseWater/Quantity   = "DoseToMedium"          # Ground truth dose in water phantom，when the phantom is not water, use DoseToMaterial
+s:Sc/DoseWater/Component  = "Water"
+
+
+i:Sc/DoseWater/XBins = 100
+i:Sc/DoseWater/YBins = 100
+i:Sc/DoseWater/ZBins = 100
+
+s:Sc/DoseWater/OutputType = "CSV"
+# Full path to dose CSV output (one CSV with ix,iy,iz,dose rows):
+s:Sc/DoseWater/OutputFile = "@OUTPUT_DIR@/DoseWater"
+s:Sc/DoseWater/IfOutputFileAlreadyExists = "Overwrite"
+
+
+
+# ============================================================
+# END
+# ============================================================
