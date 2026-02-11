@@ -3,6 +3,7 @@
 /output/
 /results/
 /plots/
+/plot/
 
 # Large data files
 *.phsp
